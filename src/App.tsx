@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Menu } from 'lucide-react';
 import { Sidebar, type NavSection } from './components/Sidebar';
 import { InboundLeadsPage } from './pages/InboundLeadsPage';
 import { OutboundLeadsPage } from './pages/OutboundLeadsPage';
@@ -23,28 +22,16 @@ export function App() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {activeNav === 'inbound' ? (
+        {/* Both pages stay mounted so a running scrape (and loaded data) survive switching tabs. */}
+        <div className={activeNav === 'inbound' ? 'contents' : 'hidden'}>
           <InboundLeadsPage
             onOpenMobileNav={() => setMobileMenuOpen(true)}
             onLeadsCountChange={setInboundCount}
           />
-        ) : (
-          <div className="min-h-screen flex flex-col bg-slate-50">
-            <div className="md:hidden px-4 h-14 flex items-center border-b border-slate-200 bg-white">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                aria-label="Open navigation menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1">
-              <OutboundLeadsPage />
-            </div>
-          </div>
-        )}
+        </div>
+        <div className={activeNav === 'outbound' ? 'contents' : 'hidden'}>
+          <OutboundLeadsPage onOpenMobileNav={() => setMobileMenuOpen(true)} />
+        </div>
       </div>
     </div>
   );
