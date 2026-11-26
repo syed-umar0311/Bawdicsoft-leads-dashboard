@@ -7,7 +7,7 @@ import {
   Database,
   Clock,
 } from 'lucide-react';
-import { deleteLead, fetchInboundLeads } from '../services/leadsApi';
+import { adminKeyStore, deleteLead, fetchInboundLeads } from '../services/leadsApi';
 import type { Lead, LeadsApiResponse, LeadsFilterState } from '../types/leads';
 import { formatReadableDateTime, parseTimestampMs } from '../utils/formatters';
 import { OverviewKpis } from '../components/OverviewKpis';
@@ -72,8 +72,9 @@ export const InboundLeadsPage: React.FC<InboundLeadsPageProps> = ({
   const leads = useMemo(() => apiResponse?.leads ?? [], [apiResponse]);
 
   const handleDeleteLead = useCallback(
-    async (lead: Lead) => {
-      await deleteLead(lead._id, lead.tenant_id ?? apiResponse?.tenant_id);
+    async (lead: Lead, adminKey: string) => {
+      await deleteLead(lead._id, lead.tenant_id ?? apiResponse?.tenant_id, adminKey);
+      adminKeyStore.set(adminKey);
       setApiResponse((prev) => {
         if (!prev) return prev;
         const remaining = prev.leads.filter((l) => l._id !== lead._id);

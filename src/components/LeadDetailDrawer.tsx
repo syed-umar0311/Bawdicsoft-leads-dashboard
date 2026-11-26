@@ -32,13 +32,14 @@ import {
 } from './StatusBadges';
 import { ConversationViewer } from './ConversationViewer';
 import { ActivityTimeline } from './ActivityTimeline';
+import { adminKeyStore, DeleteLeadError } from '../services/leadsApi';
 import { FollowupsTimeline } from './FollowupsTimeline';
 
 interface LeadDetailDrawerProps {
   lead: Lead | null;
   onClose: () => void;
   /** Permanently deletes the lead and all associated data. Rejects with an Error on failure. */
-  onDelete?: (lead: Lead) => Promise<void>;
+  onDelete?: (lead: Lead, adminKey: string) => Promise<void>;
 }
 
 type DetailTab = 'all' | 'overview' | 'conversations' | 'activity' | 'followups';
@@ -154,6 +155,8 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
   const [confirmingDelete, setConfirmingDelete] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [adminKey, setAdminKey] = useState<string>(() => adminKeyStore.get());
+  const [needsAdminKey, setNeedsAdminKey] = useState<boolean>(() => !!adminKeyStore.get());
 
   useEffect(() => {
     setActiveTab('all');
@@ -213,8 +216,9 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
     setDeleting(true);
     setDeleteError(null);
     try {
-      await onDelete(lead);
+      await onDelete(lead, adminKey.trim());
     } catch (err) {
+      if (err instanceof DeleteLeadError && err.status === 401) setNeedsAdminKey(true);
       setDeleteError(err instanceof Error ? err.message : 'Failed to delete lead.');
       setDeleting(false);
     }
@@ -318,6 +322,25 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                     {followupsCount === 1 ? '' : 's'} (pending ones will not be sent), and linked
                     visitor records. This cannot be undone.
                   </p>
+                  {needsAdminKey && (
+                    <label className="mt-3 block">
+                      <span className="text-[11px] font-semibold text-red-800">Admin key</span>
+                      <input
+                        type="password"
+                        value={adminKey}
+                        onChange={(e) => setAdminKey(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && adminKey.trim() && !deleting) {
+                            void handleConfirmDelete();
+                          }
+                        }}
+                        disabled={deleting}
+                        autoComplete="current-password"
+                        placeholder="Required to delete leads"
+                        className="mt-1 block w-full max-w-xs rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-300"
+                      />
+                    </label>
+                  )}
                   {deleteError && (
                     <p className="mt-2 text-xs font-medium text-red-800 bg-white/70 border border-red-200 rounded-md px-2 py-1.5">
                       {deleteError}

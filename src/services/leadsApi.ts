@@ -10,13 +10,37 @@ export interface LeadsApiConfig {
   signal?: AbortSignal;
 }
 
-const DEFAULT_API_ENDPOINT = import.meta.env.VITE_LEADS_API_URL as string | undefined;
+// Same-origin path served by api/leads.ts on Vercel and by the Vite plugin locally.
+const DEFAULT_API_ENDPOINT =
+  (import.meta.env.VITE_LEADS_API_URL as string | undefined) || '/api/leads?tenant_id=demo';
 
+const ADMIN_KEY_STORAGE = 'leads-dashboard-admin-key';
 
-/**
- * Validates that an incoming payload matches the expected Leads API contract
- * without stripping or mutating any nested or custom properties.
- */
+/** Admin key remembered for this browser tab (only needed when the server sets ADMIN_KEY). */
+export const adminKeyStore = {
+  get: (): string => {
+    try {
+      return sessionStorage.getItem(ADMIN_KEY_STORAGE) || '';
+    } catch {
+      return '';
+    }
+  },
+  set: (key: string) => {
+    try {
+      if (key) sessionStorage.setItem(ADMIN_KEY_STORAGE, key);
+      else sessionStorage.removeItem(ADMIN_KEY_STORAGE);
+    } catch {
+      // storage unavailable
+    }
+  },
+};
+
+export class DeleteLeadError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
 export interface DeleteLeadResult {
   lead_id: string;
   deleted: {
@@ -33,11 +57,17 @@ export interface DeleteLeadResult {
  * Permanently deletes a lead and all of its associated data (conversations,
  * messages, activity, follow-ups, visitors) via the server-side admin endpoint.
  */
-export async function deleteLead(leadId: string, tenantId?: string | null): Promise<DeleteLeadResult> {
+export async function deleteLead(
+  leadId: string,
+  tenantId?: string | null,
+  adminKey?: string
+): Promise<DeleteLeadResult> {
   const query = tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : '';
-  const response = await fetch(`/admin-api/leads/${encodeURIComponent(leadId)}${query}`, {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (adminKey) headers['X-Admin-Key'] = adminKey;
+  const response = await fetch(`/api/admin/leads/${encodeURIComponent(leadId)}${query}`, {
     method: 'DELETE',
-    headers: { Accept: 'application/json' },
+    headers,
   });
 
   let body: unknown = null;
@@ -52,12 +82,16 @@ export async function deleteLead(leadId: string, tenantId?: string | null): Prom
       body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
         ? (body as { error: string }).error
         : `${response.status} ${response.statusText || 'HTTP Error'}`;
-    throw new Error(`Failed to delete lead: ${message}`);
+    throw new DeleteLeadError(`Failed to delete lead: ${message}`, response.status);
   }
 
   return body as DeleteLeadResult;
 }
 
+/**
+ * Validates that an incoming payload matches the expected Leads API contract
+ * without stripping or mutating any nested or custom properties.
+ */
 export function validateLeadsResponse(payload: unknown): LeadsApiResponse {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Invalid API response: expected a JSON object.');
