@@ -12,7 +12,8 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       // Local equivalent of the Vercel functions in api/:
-      //   GET /api/leads, DELETE /api/admin/leads/:id
+      //   /api/leads, /api/admin/leads/:id, /api/integrations/status,
+      //   /api/hunter/*, /api/leads-finder/*, /api/campaigns/*
       leadsServerPlugin({
         LEADS_API_ORIGIN: env.LEADS_API_ORIGIN,
         LEADS_API_TOKEN: env.LEADS_API_TOKEN,
@@ -20,6 +21,12 @@ export default defineConfig(({ mode }) => {
         MONGODB_DB: env.MONGODB_DB,
         MONGODB_DNS_SERVERS: env.MONGODB_DNS_SERVERS,
         ADMIN_KEY: env.ADMIN_KEY,
+        EMAIL_HUNTER_URL: env.EMAIL_HUNTER_URL,
+        EMAIL_HUNTER_EMAIL: env.EMAIL_HUNTER_EMAIL,
+        EMAIL_HUNTER_PASSWORD: env.EMAIL_HUNTER_PASSWORD,
+        LEADS_FINDER_URL: env.LEADS_FINDER_URL,
+        HASHFOR_BACKEND_URL: env.HASHFOR_BACKEND_URL,
+        HASHFOR_API_SECRET: env.HASHFOR_API_SECRET,
       }),
     ],
   }

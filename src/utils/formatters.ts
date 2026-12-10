@@ -104,3 +104,54 @@ export function splitTextWithUrls(text: string): TextSegment[] {
 
   return segments.length > 0 ? segments : [{ type: 'text', value: text }];
 }
+
+export function formatNumber(n: number | null | undefined): string {
+  if (n === null || n === undefined || Number.isNaN(n)) return '0';
+  return new Intl.NumberFormat().format(n);
+}
+
+export function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${bytes || 0} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
+}
+
+export function formatDuration(start: string | null | undefined, end: string | null | undefined): string {
+  if (!start) return '—';
+  const s = Date.parse(start);
+  const e = end ? Date.parse(end) : Date.now();
+  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return '—';
+  const secs = Math.floor((e - s) / 1000);
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  return rem ? `${mins}m ${rem}s` : `${mins}m`;
+}
+
+export function shortUrl(url: string, maxLen = 48): string {
+  try {
+    const u = new URL(url);
+    const s = (u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname));
+    return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+  } catch {
+    return url.length > maxLen ? `${url.slice(0, maxLen - 1)}…` : url;
+  }
+}
+
+export function formatRelativeDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(parsed);
+}
+

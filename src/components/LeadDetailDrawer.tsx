@@ -13,7 +13,13 @@ import {
   Trash2,
   AlertTriangle,
   Loader2,
+  Globe,
+  MailCheck,
 } from 'lucide-react';
+import { hunterApi } from '../services/hunterApi';
+import { domainFromEmail } from '../services/integrationsApi';
+import type { Verification } from '../types/hunter';
+import { VerificationBadge } from './common/HunterBadges';
 import type { Lead } from '../types/leads';
 import {
   displayBoolean,
@@ -40,6 +46,7 @@ interface LeadDetailDrawerProps {
   onClose: () => void;
   /** Permanently deletes the lead and all associated data. Rejects with an Error on failure. */
   onDelete?: (lead: Lead, adminKey: string) => Promise<void>;
+  onInspectDomain?: (domain: string) => void;
 }
 
 type DetailTab = 'all' | 'overview' | 'conversations' | 'activity' | 'followups';
@@ -150,6 +157,7 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
   lead,
   onClose,
   onDelete,
+  onInspectDomain,
 }) => {
   const [activeTab, setActiveTab] = useState<DetailTab>('all');
   const [confirmingDelete, setConfirmingDelete] = useState<boolean>(false);
@@ -157,12 +165,18 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [adminKey, setAdminKey] = useState<string>(() => adminKeyStore.get());
   const [needsAdminKey, setNeedsAdminKey] = useState<boolean>(() => !!adminKeyStore.get());
+  const [verifyingEmail, setVerifyingEmail] = useState<boolean>(false);
+  const [verification, setVerification] = useState<Verification | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveTab('all');
     setConfirmingDelete(false);
     setDeleting(false);
     setDeleteError(null);
+    setVerification(null);
+    setVerifyError(null);
+    setVerifyingEmail(false);
   }, [lead?._id]);
 
   useEffect(() => {
@@ -463,12 +477,72 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                   </FieldItem>
                   <FieldItem label="Email Address" rawKey="email">
                     {lead.email ? (
-                      <a
-                        href={`mailto:${lead.email}`}
-                        className="text-indigo-600 hover:underline font-medium"
-                      >
-                        {lead.email}
-                      </a>
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={`mailto:${lead.email}`}
+                            className="text-zinc-900 hover:underline font-medium"
+                          >
+                            {lead.email}
+                          </a>
+                          <button
+                            type="button"
+                            disabled={verifyingEmail}
+                            onClick={async () => {
+                              if (!lead.email) return;
+                              setVerifyingEmail(true);
+                              setVerifyError(null);
+                              try {
+                                const res = await hunterApi.verify(lead.email);
+                                setVerification(res);
+                              } catch (err) {
+                                setVerifyError(
+                                  err instanceof Error ? err.message : 'Verification failed.'
+                                );
+                              } finally {
+                                setVerifyingEmail(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-100 text-[11px] font-semibold text-zinc-700 disabled:opacity-50"
+                          >
+                            {verifyingEmail ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <MailCheck className="w-3 h-3" />
+                            )}
+                            Verify
+                          </button>
+                          {onInspectDomain && domainFromEmail(lead.email) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const d = domainFromEmail(lead.email);
+                                if (d) {
+                                  onClose();
+                                  onInspectDomain(d);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-zinc-200 bg-zinc-950 text-white hover:bg-zinc-800 text-[11px] font-semibold"
+                            >
+                              <Globe className="w-3 h-3" />
+                              Inspect Domain
+                            </button>
+                          )}
+                        </div>
+                        {verification && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <VerificationBadge status={verification.overall_status} />
+                            {verification.notes[0] && (
+                              <span className="text-[11px] text-zinc-500">
+                                {verification.notes[0]}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {verifyError && (
+                          <div className="text-[11px] text-red-600">{verifyError}</div>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-slate-400 italic">Not provided</span>
                     )}
